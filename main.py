@@ -3,7 +3,7 @@ import json
 import pandas as pd
 
 APP_ID = 1716740
-MAX_PAGES = 5
+MAX_PAGES = 100
 
 url = "https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/"
 
@@ -50,7 +50,7 @@ with open ("data/raw/starfield_reviews.json", "w", encoding="utf-8") as file :
 df = pd.DataFrame(reviews)
 
 df = pd.json_normalize(reviews, sep="_")
-df.drop_duplicates(subset="recommendationid")
+df = df.drop_duplicates(subset="recommendationid")
 
 df["playtime_hours"] = df["author_playtime_at_review"] / 60
 df["created_at"] = pd.to_datetime(df["timestamp_created"], unit="s", utc=True)
