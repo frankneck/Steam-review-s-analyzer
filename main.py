@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 import math
+import os
 
 import requests
 
@@ -51,6 +52,17 @@ CATEGORY_NAMES = {
 }
 
 
+def clear_console():
+    """Очищает экран перед отрисовкой нового меню."""
+    # Перерисовываем содержимое на месте, чтобы экран не заполнялся историей команд.
+    os.system("cls" if os.name == "nt" else "clear")
+
+
+def wait_for_menu():
+    """Оставляет текущий экран видимым, пока пользователь не готов продолжить."""
+    input("\nНажмите Enter, чтобы вернуться в меню...")
+
+
 @dataclass
 class AnalyzerSettings:
     """Параметры, выбранные пользователем в консольном меню."""
@@ -60,6 +72,7 @@ class AnalyzerSettings:
     language: str = "english"
     minimum_hours: float = 0
     category: str = "both"
+    max_pages: int = MAX_PAGES
 
 
 def show_settings(settings):
@@ -69,16 +82,24 @@ def show_settings(settings):
     print(f"  Язык: {dict(LANGUAGES).get(settings.language, settings.language)}")
     print(f"  Минимум часов: {settings.minimum_hours:g}")
     print(f"  Категория: {CATEGORY_NAMES[settings.category]}")
+    print(f"  Страниц Steam для загрузки: {settings.max_pages}")
 
 
 def choose_game(settings):
     """Ищет игру в Steam; при отсутствии результата предлагает повторить ввод."""
+    message = ""
     while True:
+        clear_console()
+        print("Steam Analyzer — выбор игры")
+        if message:
+            print(f"\n{message}")
+            message = ""
+
         query = input("\nВведите название игры (0 — назад): ").strip()
         if query == "0":
             return
         if not query:
-            print("Введите название игры.")
+            message = "Введите название игры."
             continue
 
         try:
@@ -88,9 +109,11 @@ def choose_game(settings):
             return
 
         if not games:
-            print("Игра не найдена. Попробуйте снова.")
+            message = "Игра не найдена. Попробуйте снова."
             continue
 
+        clear_console()
+        print("Steam Analyzer — выбор игры")
         print("\nНайденные игры:")
         for index, game in enumerate(games, start=1):
             print(f"{index} - {game['name']} (App ID: {game['id']})")
@@ -100,7 +123,7 @@ def choose_game(settings):
         if answer == "0":
             continue
         if not answer.isdigit() or not 1 <= int(answer) <= len(games):
-            print("Некорректный выбор. Попробуйте снова.")
+            message = "Некорректный выбор. Попробуйте снова."
             continue
 
         game = games[int(answer) - 1]
@@ -168,6 +191,27 @@ def choose_minimum_hours(settings):
     print(f"Минимум установлен: {hours:g} ч.")
 
 
+def choose_page_count(settings):
+    """Запрашивает положительное число страниц отзывов для загрузки."""
+    answer = input(
+        "Сколько страниц Steam загрузить? (целое число >= 1; "
+        "0 или «назад» — возврат): "
+    ).strip()
+    if answer == "0" or answer.casefold() in {"back", "назад"}:
+        return
+    try:
+        page_count = int(answer)
+    except ValueError:
+        print("Введите целое число страниц.")
+        return
+    if page_count < 1:
+        print("Количество страниц должно быть не меньше 1.")
+        return
+
+    settings.max_pages = page_count
+    print(f"Будет загружено не более {page_count} страниц.")
+
+
 def analyze(settings):
     """Загружает отзывы и выводит самые частые триграммы выбранных категорий."""
     if settings.game_id is None:
@@ -185,7 +229,7 @@ def analyze(settings):
             app_id=settings.game_id,
             language=settings.language,
             review_type=review_type,
-            max_pages=MAX_PAGES,
+            max_pages=settings.max_pages,
         )
     except (requests.RequestException, RuntimeError) as error:
         print(f"Не удалось загрузить отзывы из Steam: {error}")
@@ -252,9 +296,10 @@ def analyze(settings):
 def main():
     """Запускает интерактивное консольное меню."""
     settings = AnalyzerSettings()
-    print("Welcome to Steam Analyzer. What do you want analyze now")
 
     while True:
+        clear_console()
+        print("Welcome to Steam Analyzer. What do you want analyze now")
         print(
             "\n0 - Check chosen parameters\n"
             "1 - Choose game\n"
@@ -262,9 +307,11 @@ def main():
             "3 - Choose categories\n"
             "4 - Exit\n"
             "5 - Choose minimum playtime\n"
+            "6 - Choose Steam pages to download\n"
             "10 - Analyze"
         )
         command = input("Введите команду: ").strip()
+        clear_console()
         if command == "0":
             show_settings(settings)
         elif command == "1":
@@ -278,10 +325,15 @@ def main():
             return
         elif command == "5":
             choose_minimum_hours(settings)
+        elif command == "6":
+            choose_page_count(settings)
         elif command == "10":
             analyze(settings)
         else:
             print("Неизвестная команда. Выберите команду из списка.")
+
+        # Не стираем результат, пока пользователь его не просмотрел.
+        wait_for_menu()
 
 
 if __name__ == "__main__":

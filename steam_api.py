@@ -41,6 +41,7 @@ def fetch_reviews(app_id, language, review_type="all", max_pages=MAX_PAGES):
 
     reviews = []
     cursor = "*"
+    progress_shown = False
 
     for page in range(max_pages):
         response = requests.get(
@@ -77,14 +78,25 @@ def fetch_reviews(app_id, language, review_type="all", max_pages=MAX_PAGES):
         reviews.extend(_flatten_review(review) for review in data)
         next_cursor = payload.get("cursor")
         if (page + 1) % 10 == 0:
-            print(f"Загружено страниц: {page + 1}; отзывов: {len(reviews)}")
+            # Обновляем одну строку статуса, не засоряя окно по ходу загрузки.
+            print(
+                f"\rЗагружено страниц: {page + 1}; отзывов: {len(reviews)}",
+                end="",
+                flush=True,
+            )
+            progress_shown = True
         if not next_cursor or next_cursor == cursor:
             break
         cursor = next_cursor
     else:
+        if progress_shown:
+            print()
+            progress_shown = False
         print(f"Достигнут предел загрузки ({max_pages} страниц).")
 
-    if reviews and len(reviews) % 100:
+    if progress_shown:
+        print()
+    elif reviews and len(reviews) % 100:
         print(f"Загружено отзывов: {len(reviews)}")
     return reviews
 
